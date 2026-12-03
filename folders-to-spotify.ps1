@@ -22,6 +22,9 @@ param(
   [switch]$DryRun
 )
 $ErrorActionPreference = "Stop"
+# With "powershell -File", comma lists arrive as one string - split them.
+$Skip = @($Skip | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+if ($Only) { $Only = @($Only | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ }) }
 $redirect = "http://127.0.0.1:8888/callback"
 $cacheFile = Join-Path $PSScriptRoot "match_cache.json"
 $missingFile = Join-Path $PSScriptRoot "missing.csv"
@@ -111,7 +114,7 @@ Get-ChildItem -LiteralPath $Root -Directory | Where-Object { $Skip -notcontains 
   foreach ($n in $names) {
     if (-not $cache.ContainsKey($n)) {
       $cache[$n] = Find-Track $n
-      Start-Sleep -Milliseconds 250
+      Start-Sleep -Milliseconds 700
       $cache | ConvertTo-Json | Set-Content -Encoding UTF8 $cacheFile
     }
     if ($cache[$n]) { if (-not $uris.Contains($cache[$n])) { [void]$uris.Add($cache[$n]) } }
