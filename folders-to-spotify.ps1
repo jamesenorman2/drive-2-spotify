@@ -17,6 +17,7 @@ param(
   [Parameter(Mandatory=$true)][string]$Root,
   [string[]]$Only,
   [string[]]$Skip = @("0 - Mixes","0 - Playlists","1 - To sort"),
+  [string]$Prefix = "DJ Archive - ",
   [switch]$Public,
   [switch]$DryRun
 )
@@ -113,14 +114,15 @@ Get-ChildItem -LiteralPath $Root -Directory | Where-Object { $Skip -notcontains 
   }
   Write-Host "   matched $($uris.Count)/$(@($names).Count)"
   if ($DryRun -or -not $uris.Count) { return }
-  if ($existing.ContainsKey($folder)) {
-    $id = $existing[$folder]; $have = @{}
+  $plName = "$Prefix$folder"
+  if ($existing.ContainsKey($plName)) {
+    $id = $existing[$plName]; $have = @{}
     $nx = "/playlists/$id/tracks?limit=100&fields=items(track(uri)),next"
     while ($nx) { $pg = Api GET $nx; $pg.items | ForEach-Object { if ($_.track) { $have[$_.track.uri] = 1 } }; $nx = $pg.next }
     $uris = [Collections.ArrayList]@($uris | Where-Object { -not $have.ContainsKey($_) })
   } else {
-    $id = (Api POST "/me/playlists" @{ name=$folder; public=[bool]$Public }).id
-    $existing[$folder] = $id
+    $id = (Api POST "/me/playlists" @{ name=$plName; public=[bool]$Public }).id
+    $existing[$plName] = $id
   }
   for ($i=0; $i -lt $uris.Count; $i+=100) {
     $chunk = @($uris[$i..([Math]::Min($i+99,$uris.Count-1))])
