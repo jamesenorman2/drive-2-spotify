@@ -2,3 +2,4 @@ __pycache__/
 match_cache.json
 missing.csv
 playlists/
+not_in_dj_archive.csv
