@@ -56,7 +56,11 @@ function Api([string]$Method,[string]$Path,$Body=$null,[hashtable]$Query=@{}) {
       return Invoke-RestMethod @p
     } catch {
       $r = $_.Exception.Response; $code = if ($r) { [int]$r.StatusCode } else { 0 }
-      if ($code -eq 429) { $w = 5; try { $w = [int]$r.Headers["Retry-After"] + 1 } catch {}; Start-Sleep $w; continue }
+      if ($code -eq 429) {
+        $w = 5; try { $w = [int]$r.Headers["Retry-After"] + 1 } catch {}
+        Write-Host ("   rate-limited by Spotify - waiting {0}s (about {1} min)..." -f $w, [math]::Ceiling($w/60))
+        if ($w -gt 900) { throw "Spotify asked us to wait $([math]::Ceiling($w/60)) minutes. Stop now (Ctrl+C) and re-run later; progress is saved." }
+        Start-Sleep $w; continue }
       if ($code -eq 401 -and $script:refresh) {
         $t = Invoke-RestMethod -Method Post -Uri "https://accounts.spotify.com/api/token" -Body @{ client_id=$ClientId; grant_type="refresh_token"; refresh_token=$script:refresh }
         $script:token = $t.access_token; continue }
@@ -107,6 +111,7 @@ Get-ChildItem -LiteralPath $Root -Directory | Where-Object { $Skip -notcontains 
   foreach ($n in $names) {
     if (-not $cache.ContainsKey($n)) {
       $cache[$n] = Find-Track $n
+      Start-Sleep -Milliseconds 250
       $cache | ConvertTo-Json | Set-Content -Encoding UTF8 $cacheFile
     }
     if ($cache[$n]) { if (-not $uris.Contains($cache[$n])) { [void]$uris.Add($cache[$n]) } }
