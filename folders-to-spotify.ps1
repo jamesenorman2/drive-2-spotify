@@ -18,6 +18,7 @@ param(
   [string[]]$Only,
   [string[]]$Skip = @("0 - Mixes","0 - Playlists","1 - To sort"),
   [string]$Prefix = "DJ Archive - ",
+  [int]$DelayMs = 1500,
   [switch]$Public,
   [switch]$DryRun
 )
@@ -87,8 +88,9 @@ function Find-Track([string]$name) {
     $a = ($artist -split '\s*(?:feat\.?|ft\.?|;|,|&)\s*')[0]
     $queries += "track:`"$clean`" artist:`"$a`""
     $queries += "$a $clean"
+  } else {
+    $queries += $clean
   }
-  $queries += $clean
   foreach ($q in $queries) {
     $r = Api GET "/search" -Query @{ q=$q; type="track"; limit=1 }
     if ($r.tracks.items.Count) { return $r.tracks.items[0].uri }
@@ -118,7 +120,7 @@ Get-ChildItem -LiteralPath $Root -Directory | Where-Object { $Skip -notcontains 
   foreach ($n in $names) {
     if (-not $cache.ContainsKey($n)) {
       $cache[$n] = Find-Track $n
-      Start-Sleep -Milliseconds 700
+      Start-Sleep -Milliseconds $DelayMs
       $cache | ConvertTo-Json | Set-Content -Encoding UTF8 $cacheFile
     }
     if ($cache[$n]) { if (-not $uris.Contains($cache[$n])) { [void]$uris.Add($cache[$n]) } }
