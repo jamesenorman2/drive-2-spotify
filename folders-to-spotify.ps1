@@ -64,6 +64,10 @@ function Api([string]$Method,[string]$Path,$Body=$null,[hashtable]$Query=@{}) {
         Write-Host ("   rate-limited by Spotify - waiting {0}s (about {1} min)..." -f $w, [math]::Ceiling($w/60))
         if ($w -gt 900) { throw "Spotify asked us to wait $([math]::Ceiling($w/60)) minutes. Stop now (Ctrl+C) and re-run later; progress is saved." }
         Start-Sleep $w; continue }
+      if ($code -ge 500 -and $code -le 599) {
+        $w = 5 * ($try + 1)
+        Write-Host "   Spotify server error $code - retrying in ${w}s..."
+        Start-Sleep $w; continue }
       if ($code -eq 401 -and $script:refresh) {
         $t = Invoke-RestMethod -Method Post -Uri "https://accounts.spotify.com/api/token" -Body @{ client_id=$ClientId; grant_type="refresh_token"; refresh_token=$script:refresh }
         $script:token = $t.access_token; continue }

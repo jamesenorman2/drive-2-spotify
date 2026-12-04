@@ -40,6 +40,7 @@ function Api([string]$Path) {
     catch {
       $r = $_.Exception.Response; $c = if ($r) { [int]$r.StatusCode } else { 0 }
       if ($c -eq 429) { $w = 5; try { $w = [int]$r.Headers["Retry-After"] + 1 } catch {}; Start-Sleep $w; continue }
+      if ($c -ge 500 -and $c -le 599) { Start-Sleep (5 * ($try + 1)); continue }
       if ($c -eq 401 -and $script:refresh) {
         $t = Invoke-RestMethod -Method Post -Uri "https://accounts.spotify.com/api/token" -Body @{ client_id=$ClientId; grant_type="refresh_token"; refresh_token=$script:refresh }
         $script:token = $t.access_token; continue }
