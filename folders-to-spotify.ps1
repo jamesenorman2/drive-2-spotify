@@ -125,8 +125,16 @@ Get-ChildItem -LiteralPath $Root -Directory | Where-Object { $Skip -notcontains 
   $plName = "$Prefix$folder"
   if ($existing.ContainsKey($plName)) {
     $id = $existing[$plName]; $have = @{}
-    $nx = "/playlists/$id/tracks?limit=100&fields=items(track(uri)),next"
-    while ($nx) { $pg = Api GET $nx; $pg.items | ForEach-Object { if ($_.track) { $have[$_.track.uri] = 1 } }; $nx = $pg.next }
+    $nx = "/playlists/$id/items?limit=100"
+    while ($nx) {
+      try { $pg = Api GET $nx }
+      catch { if ($nx -like "*/items*") { $nx = $nx -replace '/items','/tracks'; $pg = Api GET $nx } else { throw } }
+      foreach ($it in $pg.items) {
+        $t = if ($it.track) { $it.track } elseif ($it.item) { $it.item } else { $null }
+        if ($t) { $have[$t.uri] = 1 }
+      }
+      $nx = $pg.next
+    }
     $uris = [Collections.ArrayList]@($uris | Where-Object { -not $have.ContainsKey($_) })
   } else {
     $id = (Api POST "/me/playlists" @{ name=$plName; public=[bool]$Public }).id

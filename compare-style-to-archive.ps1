@@ -56,9 +56,9 @@ function Norm([string]$artist,[string]$title) {
 }
 function Get-PlaylistTracks([string]$id) {
   $out = New-Object System.Collections.ArrayList
-  $next = "/playlists/$id/tracks?limit=100"
+  $next = "/playlists/$id/items?limit=100"
   while ($next) {
-    try { $pg = Api $next } catch { if ($next -like "*/tracks*") { $next = $next -replace '/tracks','/items'; $pg = Api $next } else { throw } }
+    try { $pg = Api $next } catch { if ($next -like "*/items*") { $next = $next -replace '/items','/tracks'; $pg = Api $next } else { throw } }
     foreach ($it in $pg.items) {
       $t = if ($it.track) { $it.track } elseif ($it.item) { $it.item } else { $null }
       if ($t -and $t.uri -like "spotify:track:*") { [void]$out.Add($t) }
