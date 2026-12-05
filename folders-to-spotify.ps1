@@ -19,6 +19,7 @@ param(
   [string[]]$Skip = @("0 - Mixes","0 - Playlists","1 - To sort"),
   [string]$Prefix = "DJ Archive - ",
   [int]$DelayMs = 1500,
+  [int]$MaxSearches = 0,   # 0 = no limit. Stop cleanly after this many new tracks searched (e.g. 400).
   [switch]$Public,
   [switch]$DryRun
 )
@@ -98,6 +99,7 @@ function Find-Track([string]$name) {
   return $null
 }
 
+$script:searched = 0
 $cache = @{}
 if (Test-Path $cacheFile) { (Get-Content $cacheFile -Raw | ConvertFrom-Json).PSObject.Properties | ForEach-Object { $cache[$_.Name] = $_.Value } }
 $missing = New-Object System.Collections.ArrayList
@@ -119,6 +121,11 @@ Get-ChildItem -LiteralPath $Root -Directory | Where-Object { $Skip -notcontains 
   $uris = New-Object System.Collections.ArrayList
   foreach ($n in $names) {
     if (-not $cache.ContainsKey($n)) {
+      if ($MaxSearches -gt 0 -and $script:searched -ge $MaxSearches) {
+        Write-Host "`nReached -MaxSearches ($MaxSearches). Stopping cleanly; progress is saved. Run again later (e.g. tomorrow) to continue."
+        exit 0
+      }
+      $script:searched++
       $cache[$n] = Find-Track $n
       Start-Sleep -Milliseconds $DelayMs
       $cache | ConvertTo-Json | Set-Content -Encoding UTF8 $cacheFile
