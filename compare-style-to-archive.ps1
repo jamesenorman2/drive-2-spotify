@@ -78,11 +78,22 @@ $others = @($all | Where-Object { $_.name -notlike "$ArchivePrefix*" })
 Write-Host "`nFound $($archive.Count) '$ArchivePrefix' playlists and $($others.Count) other playlists.`n"
 if (-not $archive.Count) { throw "No playlists start with '$ArchivePrefix'. Run folders-to-spotify.ps1 first." }
 for ($i=0; $i -lt $others.Count; $i++) { "{0,3}  {1}" -f ($i+1), $others[$i].name }
-$ans = Read-Host "`nType the numbers of your My Style playlists (e.g. 3,5,10-12)"
+$ans = Read-Host "`nType the numbers of your My Style playlists (e.g. 3,5,10-12) OR a word in their names (e.g. style)"
 $pick = New-Object System.Collections.ArrayList
-foreach ($part in ($ans -split '[,\s]+' | Where-Object { $_ })) {
-  if ($part -match '^(\d+)-(\d+)$') { $Matches[1]..$Matches[2] | ForEach-Object { [void]$pick.Add([int]$_) } }
-  elseif ($part -match '^\d+$') { [void]$pick.Add([int]$part) }
+if ($ans -match '[^\d,\s\-]') {
+  # text -> match playlist names containing any of the comma-separated words
+  $words = @($ans -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+  for ($i=0; $i -lt $others.Count; $i++) {
+    foreach ($w in $words) { if ($others[$i].name -like "*$w*") { [void]$pick.Add($i+1); break } }
+  }
+  Write-Host "Matched: " ($pick | ForEach-Object { $others[$_-1].name }) -Separator "`n   "
+  $ok = Read-Host "Use these? (y/n)"
+  if ($ok -ne 'y') { throw "Cancelled." }
+} else {
+  foreach ($part in ($ans -split '[,\s]+' | Where-Object { $_ })) {
+    if ($part -match '^(\d+)-(\d+)$') { $Matches[1]..$Matches[2] | ForEach-Object { [void]$pick.Add([int]$_) } }
+    elseif ($part -match '^\d+$') { [void]$pick.Add([int]$part) }
+  }
 }
 $style = @($pick | Sort-Object -Unique | Where-Object { $_ -ge 1 -and $_ -le $others.Count } | ForEach-Object { $others[$_-1] })
 if (-not $style.Count) { throw "No valid playlists chosen." }
