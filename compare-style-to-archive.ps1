@@ -8,7 +8,8 @@ Output (next to the script): not_in_dj_archive.csv
 #>
 param(
   [Parameter(Mandatory=$true)][string]$ClientId,
-  [string]$ArchivePrefix = "DJ Archive - "
+  [string]$ArchivePrefix = "DJ Archive - ",
+  [string]$StyleList   # optional text file: one My Style playlist name per line
 )
 $ErrorActionPreference = "Stop"
 $redirect = "http://127.0.0.1:8888/callback"
@@ -78,8 +79,19 @@ $others = @($all | Where-Object { $_.name -notlike "$ArchivePrefix*" })
 Write-Host "`nFound $($archive.Count) '$ArchivePrefix' playlists and $($others.Count) other playlists.`n"
 if (-not $archive.Count) { throw "No playlists start with '$ArchivePrefix'. Run folders-to-spotify.ps1 first." }
 for ($i=0; $i -lt $others.Count; $i++) { "{0,3}  {1}" -f ($i+1), $others[$i].name }
-$ans = Read-Host "`nType the numbers of your My Style playlists (e.g. 3,5,10-12) OR a word in their names (e.g. style)"
 $pick = New-Object System.Collections.ArrayList
+if ($StyleList) {
+  # match names from the file (ignoring case, spaces and punctuation)
+  $N = { param($s) ($s.ToLower() -replace '[^\p{L}\p{N}]','') }
+  $wanted = @(Get-Content -LiteralPath $StyleList | ForEach-Object { $_.Trim() } | Where-Object { $_ -and -not $_.StartsWith('#') })
+  foreach ($w in $wanted) {
+    $hits = @(0..($others.Count-1) | Where-Object { (& $N $others[$_].name) -eq (& $N $w) })
+    if ($hits.Count) { $hits | ForEach-Object { [void]$pick.Add($_+1) } }
+    else { Write-Host "   NOT FOUND in your Spotify library: $w" }
+  }
+  Write-Host "`nUsing $($pick.Count) playlists from $StyleList"
+} else {
+$ans = Read-Host "`nType the numbers of your My Style playlists (e.g. 3,5,10-12) OR a word in their names (e.g. style)"
 if ($ans -match '[^\d,\s\-]') {
   # text -> match playlist names containing any of the comma-separated words
   $words = @($ans -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
@@ -94,6 +106,7 @@ if ($ans -match '[^\d,\s\-]') {
     if ($part -match '^(\d+)-(\d+)$') { $Matches[1]..$Matches[2] | ForEach-Object { [void]$pick.Add([int]$_) } }
     elseif ($part -match '^\d+$') { [void]$pick.Add([int]$part) }
   }
+}
 }
 $style = @($pick | Sort-Object -Unique | Where-Object { $_ -ge 1 -and $_ -le $others.Count } | ForEach-Object { $others[$_-1] })
 if (-not $style.Count) { throw "No valid playlists chosen." }
