@@ -47,6 +47,29 @@ def search(sp, title, artist, isrc):
     return None
 
 
+def write_catalogue(root: Path, folders, out: Path):
+    """The shared music catalogue (described in the Tracks repo, docs/music-catalogue.md)."""
+    tracks = []
+    for folder, files in folders:
+        for f in files:
+            title, artist, _ = read_tags(f)
+            item = {"title": title or f.stem, "artist": artist, "genre": folder.name, "location": str(f)}
+            try:
+                tags = mutagen.File(f) or {}
+                bpm = float((tags.get("bpm") or ["0"])[0])
+                key = str((tags.get("initialkey") or tags.get("key") or [""])[0]).strip().upper()
+            except Exception:
+                bpm, key = 0, ""
+            if bpm > 0:
+                item["bpm"] = round(bpm, 1)
+            if re.fullmatch(r"(1[0-2]|[1-9])[AB]", key):
+                item["key"] = key
+            tracks.append({k: v for k, v in item.items() if v})
+    out.write_text(json.dumps({"format": "jn-music", "version": 1, "source": "drive-2-spotify", "tracks": tracks},
+                              ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"Wrote {len(tracks)} tracks to {out}")
+
+
 def find_playlists(root: Path, depth: int, only):
     dirs = [root] if depth == 0 else [
         d for d in root.glob("/".join(["*"] * depth)) if d.is_dir()]
@@ -83,7 +106,13 @@ def main():
     ap.add_argument("--only", action="append", help="only folders whose name contains this (repeatable)")
     ap.add_argument("--public", action="store_true")
     ap.add_argument("--dry-run", action="store_true", help="match only, change nothing on Spotify")
+    ap.add_argument("--catalogue", type=Path, metavar="FILE",
+                    help="write the folders as a music catalogue and stop, without touching Spotify")
     args = ap.parse_args()
+
+    if args.catalogue:
+        write_catalogue(args.root, find_playlists(args.root, args.depth, args.only), args.catalogue)
+        return
 
     sp = spotipy.Spotify(auth_manager=SpotifyOAuth(
         scope="playlist-modify-private playlist-modify-public playlist-read-private",
